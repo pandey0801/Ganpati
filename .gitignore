@@ -48,3 +48,9 @@ Environment variables and secrets
 .env.*
 !.env.example
 !.env.sample
+
+
+# Android signing credentials
+credentials.json
+*.jks
+*.keystore

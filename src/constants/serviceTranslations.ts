@@ -126,7 +126,7 @@ export const serviceTranslations: Record<string, ServiceTranslation> = {
     category: 'ग्रूमिंग और सिलाई',
   },
   'mens-tailor': {
-    name: 'जेंट्स टेलर',
+    name: 'टेलर (जेंट्स)',
     description: 'पुरुषों के कपड़ों की सिलाई, बदलाव और फिटिंग।',
     category: 'ग्रूमिंग और सिलाई',
   },
@@ -186,7 +186,7 @@ export const serviceTranslations: Record<string, ServiceTranslation> = {
     category: 'घरेलू स्टाफ और सेवाएं',
   },
   tailors: {
-    name: 'लेडीज टेलर',
+    name: 'टेलर (लेडीज)',
     description: 'महिलाओं और पुरुषों के कपड़ों की सिलाई, बदलाव और फिटिंग।',
     category: 'ग्रूमिंग और सिलाई',
   },
