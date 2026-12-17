@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, type ImageStyle, type StyleProp, type TextStyle } from 'react-native';
 
 import AppText from '@/components/common/AppText';
@@ -39,26 +39,61 @@ export default function ServiceIcon({
 }: ServiceIconProps) {
   const normalizedIcon = icon?.trim() ?? '';
   const imageUrl = normalizedIcon ? getHttpImageUrl(normalizedIcon) : null;
-  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
 
-  useEffect(() => {
-    setFailedImageUrl(null);
-  }, [normalizedIcon]);
-
-  if (imageUrl && failedImageUrl !== imageUrl) {
+  if (imageUrl) {
     return (
-      <Image
-        source={{ uri: imageUrl }}
-        style={[{ width: size, height: size }, imageStyle]}
-        resizeMode="contain"
-        onError={() => setFailedImageUrl(imageUrl)}
+      <ServiceIconImage
+        key={normalizedIcon}
+        imageUrl={imageUrl}
+        size={size}
+        imageStyle={imageStyle}
+        textVariant={textVariant}
+        textStyle={textStyle}
+        fallbackEmoji={fallbackEmoji}
       />
     );
   }
 
   return (
     <AppText variant={textVariant} style={textStyle}>
-      {imageUrl ? fallbackEmoji : normalizedIcon || fallbackEmoji}
+      {normalizedIcon || fallbackEmoji}
     </AppText>
+  );
+}
+
+interface ServiceIconImageProps {
+  imageUrl: string;
+  size: number;
+  imageStyle?: StyleProp<ImageStyle>;
+  textVariant: 'title' | 'caption';
+  textStyle?: StyleProp<TextStyle>;
+  fallbackEmoji: string;
+}
+
+function ServiceIconImage({
+  imageUrl,
+  size,
+  imageStyle,
+  textVariant,
+  textStyle,
+  fallbackEmoji,
+}: ServiceIconImageProps) {
+  const [hasLoadError, setHasLoadError] = useState(false);
+
+  if (hasLoadError) {
+    return (
+      <AppText variant={textVariant} style={textStyle}>
+        {fallbackEmoji}
+      </AppText>
+    );
+  }
+
+  return (
+    <Image
+      source={{ uri: imageUrl }}
+      style={[{ width: size, height: size }, imageStyle]}
+      resizeMode="contain"
+      onError={() => setHasLoadError(true)}
+    />
   );
 }

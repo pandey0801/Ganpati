@@ -46,6 +46,7 @@ export default function AdvertisementCarousel() {
   const itemHeight = itemWidth * (2 / 3);
   const [advertisements, setAdvertisements] = useState<Advertisement[]>([]);
   const [failedImageIds, setFailedImageIds] = useState<ReadonlySet<string>>(new Set());
+  const failedImageIdsRef = useRef<ReadonlySet<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isInteracting, setIsInteracting] = useState(false);
@@ -63,7 +64,9 @@ export default function AdvertisementCarousel() {
       setIsLoading(true);
       setCurrentIndex(0);
       currentIndexRef.current = 0;
-      setFailedImageIds(new Set());
+      const nextFailedImageIds = new Set<string>();
+      failedImageIdsRef.current = nextFailedImageIds;
+      setFailedImageIds(nextFailedImageIds);
 
       void getAdvertisements()
         .then((fetchedAdvertisements) => {
@@ -90,14 +93,6 @@ export default function AdvertisementCarousel() {
       };
     }, []),
   );
-
-  useEffect(() => {
-    if (visibleAdvertisements.length === 0 || currentIndex >= visibleAdvertisements.length) {
-      setCurrentIndex(0);
-      currentIndexRef.current = 0;
-      listRef.current?.scrollToOffset({ offset: 0, animated: false });
-    }
-  }, [currentIndex, visibleAdvertisements.length]);
 
   useEffect(() => {
     if (visibleAdvertisements.length < 2 || isInteracting) {
@@ -149,6 +144,32 @@ export default function AdvertisementCarousel() {
       clearTimeout(resumeTimer.current);
     }
     resumeTimer.current = setTimeout(resumeCarousel, 1000);
+  };
+
+  const handleAdvertisementImageError = (advertisementId: string) => {
+    if (failedImageIdsRef.current.has(advertisementId)) {
+      return;
+    }
+
+    const failedIndex = visibleAdvertisements.findIndex(
+      (advertisement) => advertisement.id === advertisementId,
+    );
+    if (failedIndex < 0) {
+      return;
+    }
+
+    const remainingCount = visibleAdvertisements.length - 1;
+    const currentVisibleIndex =
+      currentIndexRef.current > failedIndex ? currentIndexRef.current - 1 : currentIndexRef.current;
+    const nextIndex =
+      remainingCount === 0 ? 0 : Math.min(currentVisibleIndex, remainingCount - 1);
+
+    const nextFailedImageIds = new Set(failedImageIdsRef.current).add(advertisementId);
+    failedImageIdsRef.current = nextFailedImageIds;
+    setFailedImageIds(nextFailedImageIds);
+    currentIndexRef.current = nextIndex;
+    setCurrentIndex(nextIndex);
+    listRef.current?.scrollToOffset({ offset: nextIndex * itemWidth, animated: false });
   };
 
   const openAdvertisement = async (advertisement: Advertisement) => {
@@ -228,7 +249,7 @@ export default function AdvertisementCarousel() {
                     advertisementId: item.id,
                   });
                 }
-                setFailedImageIds((current) => new Set(current).add(item.id));
+                handleAdvertisementImageError(item.id);
               }}
             />
           </Pressable>

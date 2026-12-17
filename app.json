@@ -9,11 +9,13 @@
     "orientation": "portrait",
     "icon": "./assets/images/ganpati-icon-padded.png",
     "scheme": "ganpati-suvidha",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFF9F3",
     "ios": {
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "userInterfaceStyle": "light",
       "adaptiveIcon": {
         "backgroundColor": "#E8D7C3",
         "foregroundImage": "./assets/images/ganpati-icon-padded.png"
@@ -27,6 +29,13 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-status-bar",
+        {
+          "style": "dark"
+        }
+      ],
+      "expo-system-ui",
       [
         "expo-splash-screen",
         {

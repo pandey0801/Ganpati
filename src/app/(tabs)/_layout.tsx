@@ -53,7 +53,7 @@
 
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform, Pressable } from 'react-native';
+import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -109,11 +109,11 @@ export default function TabsLayout() {
         options={{
           title: t('navigation.home'),
 
-          tabBarIcon: ({ color, size, focused }) => (
+          tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
               size={size}
-              color={color}
+              color={focused ? colors.primary : colors.textMuted}
             />
           ),
         }}
@@ -125,11 +125,11 @@ export default function TabsLayout() {
         options={{
           title: t('navigation.services'),
 
-          tabBarIcon: ({ color, size, focused }) => (
+          tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? 'grid' : 'grid-outline'}
               size={size}
-              color={color}
+              color={focused ? colors.primary : colors.textMuted}
             />
           ),
         }}
@@ -141,11 +141,11 @@ export default function TabsLayout() {
         options={{
           title: t('navigation.search'),
 
-          tabBarIcon: ({ color, size, focused }) => (
+          tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? 'search' : 'search-outline'}
               size={size}
-              color={color}
+              color={focused ? colors.primary : colors.textMuted}
             />
           ),
         }}
