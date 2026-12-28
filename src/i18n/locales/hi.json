@@ -99,7 +99,7 @@
     "verifiedWorkers": "सत्यापित कामगार",
     "trustedLocal": "भरोसेमंद और स्थानीय",
     "affordablePricing": "किफ़ायती दाम",
-    "workersFound": "{{count}} कामगार मिले",
+    "workersLoaded": "{{count}} कामगार लोड हुए",
     "sort": "क्रम",
     "experience": "5+ साल का अनुभव",
     "call": "कॉल करें",

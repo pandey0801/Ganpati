@@ -99,7 +99,7 @@
     "verifiedWorkers": "Verified Workers",
     "trustedLocal": "Trusted & Local",
     "affordablePricing": "Affordable Pricing",
-    "workersFound": "{{count}} Workers Found",
+    "workersLoaded": "{{count}} Workers Loaded",
     "sort": "Sort",
     "experience": "5+ years experience",
     "call": "Call",

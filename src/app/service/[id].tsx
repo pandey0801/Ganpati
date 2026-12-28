@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React from 'react';
+import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Image,
   Linking,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -23,6 +24,8 @@ import { useWorkers } from '@/hooks/useWorkers';
 import { translateAvailability } from '@/i18n/serviceNames';
 import { localizeService } from '@/utils/serviceLocalization';
 
+const WORKER_LOAD_MORE_THRESHOLD = 150;
+
 const featureItems = [
   { icon: 'shield-checkmark-outline', label: 'serviceDetail.verifiedWorkers' },
   { icon: 'location-outline', label: 'serviceDetail.trustedLocal' },
@@ -38,11 +41,21 @@ export default function ServiceDetailScreen() {
   const {
     workers: serviceWorkers,
     isLoading: areWorkersLoading,
+    isLoadingMore: areWorkersLoadingMore,
+    hasMore: hasMoreServiceWorkers,
     error: workersError,
+    loadMore: loadMoreServiceWorkers,
+    refresh: refreshServiceWorkers,
     retry: retryWorkers,
   } = useWorkers({ serviceId: id });
+  const lastRequestedWorkerCountRef = useRef<number | null>(null);
   const service = services.find((item) => item.id === id);
   const localizedService = service ? localizeService(service, language) : undefined;
+
+  const handleRefreshWorkers = () => {
+    lastRequestedWorkerCountRef.current = null;
+    refreshServiceWorkers();
+  };
 
   const renderNavigationBar = () => (
     <View style={styles.navBar}>
@@ -99,6 +112,37 @@ export default function ServiceDetailScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
+        scrollEventThrottle={16}
+        refreshControl={
+          <RefreshControl
+            refreshing={areWorkersLoading && serviceWorkers.length > 0}
+            onRefresh={handleRefreshWorkers}
+          />
+        }
+        onScroll={({ nativeEvent }) => {
+          const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+          const distanceFromBottom =
+            contentSize.height - layoutMeasurement.height - contentOffset.y;
+
+          if (distanceFromBottom > WORKER_LOAD_MORE_THRESHOLD) {
+            return;
+          }
+
+          if (
+            contentOffset.y <= 0 ||
+            contentSize.height <= layoutMeasurement.height ||
+            serviceWorkers.length === 0 ||
+            areWorkersLoading ||
+            areWorkersLoadingMore ||
+            !hasMoreServiceWorkers ||
+            lastRequestedWorkerCountRef.current === serviceWorkers.length
+          ) {
+            return;
+          }
+
+          lastRequestedWorkerCountRef.current = serviceWorkers.length;
+          void loadMoreServiceWorkers();
+        }}
       >
         {renderNavigationBar()}
 
@@ -128,7 +172,7 @@ export default function ServiceDetailScreen() {
 
         <View style={styles.sectionHeader}>
           <AppText variant="subtitle" style={styles.sectionTitle}>
-            {t('serviceDetail.workersFound', { count: serviceWorkers.length })}
+            {t('serviceDetail.workersLoaded', { count: serviceWorkers.length })}
           </AppText>
 
           <Pressable style={styles.filterButton} accessibilityRole="button">
@@ -137,9 +181,9 @@ export default function ServiceDetailScreen() {
           </Pressable>
         </View>
 
-        {areWorkersLoading ? (
+        {areWorkersLoading && serviceWorkers.length === 0 ? (
           <WorkerLoadState status="loading" />
-        ) : workersError ? (
+        ) : workersError && serviceWorkers.length === 0 ? (
           <WorkerLoadState
             status="error"
             message={t('common.checkConnection')}
@@ -151,77 +195,87 @@ export default function ServiceDetailScreen() {
             message={t('serviceDetail.checkBack')}
           />
         ) : (
-          serviceWorkers.map((worker) => (
-            <Pressable
-              key={worker.id}
-              style={styles.workerCard}
-              onPress={() => router.push({ pathname: '/worker/[id]', params: { id: worker.id } })}
-            >
-              <View style={styles.cardTopRow}>
-                <WorkerImage uri={worker.image} style={styles.avatar} />
+          <>
+            {serviceWorkers.map((worker) => (
+              <Pressable
+                key={worker.id}
+                style={styles.workerCard}
+                onPress={() => router.push({ pathname: '/worker/[id]', params: { id: worker.id } })}
+              >
+                <View style={styles.cardTopRow}>
+                  <WorkerImage uri={worker.image} style={styles.avatar} />
 
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.favoriteButton}
-                  onPress={(event) => {
-                    event.stopPropagation();
-                  }}
-                >
-                  <Ionicons name="heart-outline" size={16} color={colors.textMuted} />
-                </Pressable>
-              </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={styles.favoriteButton}
+                    onPress={(event) => {
+                      event.stopPropagation();
+                    }}
+                  >
+                    <Ionicons name="heart-outline" size={16} color={colors.textMuted} />
+                  </Pressable>
+                </View>
 
-              <View style={styles.workerMeta}>
-                <AppText variant="subtitle" style={styles.workerName}>
-                  {worker.name}
-                </AppText>
-                {/* <View style={styles.ratingRow}>
+                <View style={styles.workerMeta}>
+                  <AppText variant="subtitle" style={styles.workerName}>
+                    {worker.name}
+                  </AppText>
+                  {/* <View style={styles.ratingRow}>
                   <Ionicons name="star" size={12} color="#FBBF24" />
                   <AppText style={styles.ratingText}>
                     {worker.rating ?? 4.8} ({(worker.rating ? 120 : 96)} reviews)
                   </AppText>
                 </View> */}
-              </View>
-
-              <View style={styles.infoRow}>
-                <Ionicons name="briefcase-outline" size={14} color={colors.textMuted} />
-                <AppText style={styles.infoText}>{t('serviceDetail.experience')}</AppText>
-              </View>
-
-              <View style={styles.infoRow}>
-                <Ionicons name="location-outline" size={14} color={colors.textMuted} />
-                <AppText style={styles.infoText}>{worker.location}</AppText>
-              </View>
-
-              <View style={styles.statusRow}>
-                <View style={styles.statusBadge}>
-                  <AppText style={styles.statusText}>
-                    {translateAvailability(worker.availability, t)}
-                  </AppText>
                 </View>
-              </View>
 
-              <View style={styles.actionRow}>
-                <Pressable
-                  style={[styles.actionButton, styles.callButton]}
-                  onPress={() => Linking.openURL(`tel:${worker.phone}`)}
-                >
-                  <Ionicons name="call-outline" size={16} color={colors.text} />
-                  <AppText style={styles.callButtonText}>{t('serviceDetail.call')}</AppText>
-                </Pressable>
+                <View style={styles.infoRow}>
+                  <Ionicons name="briefcase-outline" size={14} color={colors.textMuted} />
+                  <AppText style={styles.infoText}>{t('serviceDetail.experience')}</AppText>
+                </View>
 
-                <Pressable
-                  style={[styles.actionButton, styles.whatsappButton]}
-                  onPress={() =>
-                    Linking.openURL(`https://wa.me/${worker.phone.replace(/[^\d]/g, '')}`)
-                  }
-                >
-                  <Ionicons name="logo-whatsapp" size={16} color={colors.surface} />
-                  <AppText style={styles.whatsappText}>{t('serviceDetail.whatsapp')}</AppText>
-                </Pressable>
-              </View>
-            </Pressable>
-          ))
+                <View style={styles.infoRow}>
+                  <Ionicons name="location-outline" size={14} color={colors.textMuted} />
+                  <AppText style={styles.infoText}>{worker.location}</AppText>
+                </View>
+
+                <View style={styles.statusRow}>
+                  <View style={styles.statusBadge}>
+                    <AppText style={styles.statusText}>
+                      {translateAvailability(worker.availability, t)}
+                    </AppText>
+                  </View>
+                </View>
+
+                <View style={styles.actionRow}>
+                  <Pressable
+                    style={[styles.actionButton, styles.callButton]}
+                    onPress={() => Linking.openURL(`tel:${worker.phone}`)}
+                  >
+                    <Ionicons name="call-outline" size={16} color={colors.text} />
+                    <AppText style={styles.callButtonText}>{t('serviceDetail.call')}</AppText>
+                  </Pressable>
+
+                  <Pressable
+                    style={[styles.actionButton, styles.whatsappButton]}
+                    onPress={() =>
+                      Linking.openURL(`https://wa.me/${worker.phone.replace(/[^\d]/g, '')}`)
+                    }
+                  >
+                    <Ionicons name="logo-whatsapp" size={16} color={colors.surface} />
+                    <AppText style={styles.whatsappText}>{t('serviceDetail.whatsapp')}</AppText>
+                  </Pressable>
+                </View>
+              </Pressable>
+            ))}
+            {areWorkersLoadingMore ? <WorkerLoadState status="loading" /> : null}
+            {workersError ? (
+              <WorkerLoadState
+                status="error"
+                message={t('common.checkConnection')}
+                onRetry={retryWorkers}
+              />
+            ) : null}
+          </>
         )}
       </ScrollView>
     </SafeAreaView>

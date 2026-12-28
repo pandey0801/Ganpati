@@ -10,7 +10,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View
 } from 'react-native';
 
@@ -19,6 +18,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import AppText from '@/components/common/AppText';
 import AdvertisementCarousel from '@/components/home/AdvertisementCarousel';
+import HomeHeader from '@/components/home/HomeHeader';
+import HomeSearchSection from '@/components/home/HomeSearchSection';
+import type { HomeSearchSuggestion } from '@/components/home/HomeSearchSection';
 // import DonationBanner from '@/components/home/DonationBanner';
 import ServiceIcon from '@/components/services/ServiceIcon';
 import FeedbackRating from '@/components/home/FeedbackRating';
@@ -27,79 +29,10 @@ import { BUSINESS_WHATSAPP_NUMBER } from '@/constants/businessContact';
 import { colors } from '@/constants/colors';
 import { useServices } from '@/hooks/useServices';
 import { setAppLanguage } from '@/i18n';
-import { Service } from '@/types/service';
+import { categoryToServiceId, getHomeCategories, moreCategory } from '@/utils/homeCategories';
 import { localizeService } from '@/utils/serviceLocalization';
 
 const cardBorder = colors.border;
-
-interface CategoryPresentation {
-  id: string;
-  tint: string;
-}
-
-interface HomeCategory {
-  id: string;
-  name: string;
-  supabaseIcon: string | null;
-  ionIcon?: keyof typeof Ionicons.glyphMap;
-  tint: string;
-}
-
-const categoryPresentationByServiceId: Record<string, CategoryPresentation> = {
-  'ac-repair': { id: 'ac-repair', tint: '#EAF3FF' },
-  electrical: { id: 'electrical', tint: '#FFF8D8' },
-  plumbing: { id: 'plumbing', tint: '#EAF6F3' },
-  painter: { id: 'painting', tint: '#FDECF4' },
-  cctv: { id: 'cctv', tint: '#EEF7FF' },
-  carpenter: { id: 'carpenter', tint: '#F6F4FF' },
-  driver: { id: 'driver', tint: '#EEF8F2' },
-  cleaning: { id: 'cleaning', tint: '#EEF7FF' },
-  'home-appliance': { id: 'home-appliance', tint: '#F5F1FF' },
-  gardening: { id: 'gardening', tint: '#EAF9F2' },
-  'beauty-salon': { id: 'beauty-salon', tint: '#FFF1F7' },
-};
-
-const categoryToServiceId: Record<string, string> = {
-  'ac-repair': 'ac-repair',
-  electrical: 'electrical',
-  plumbing: 'plumbing',
-  painting: 'painter',
-  cctv: 'cctv',
-  carpenter: 'carpenter',
-  driver: 'driver',
-  cleaning: 'cleaning',
-  'home-appliance': 'home-appliance',
-  gardening: 'gardening',
-  'beauty-salon': 'beauty-salon',
-};
-
-const moreCategory = {
-  id: 'more',
-  name: 'More',
-  supabaseIcon: '',
-  ionIcon: 'ellipsis-horizontal' as keyof typeof Ionicons.glyphMap,
-  tint: '#F3F4F6',
-};
-
-function getHomeCategories(
-  services: Service[],
-  language: string,
-): HomeCategory[] {
-  return services
-    .map((service) => {
-      const presentation = categoryPresentationByServiceId[service.id];
-      const localizedService = localizeService(service, language);
-
-      return {
-        id: presentation?.id ?? service.id,
-        name: localizedService.name,
-        supabaseIcon: service.icon,
-        tint: presentation?.tint ?? '#F3F4F6',
-      };
-    })
-}
-
-
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -209,41 +142,7 @@ export default function HomeScreen() {
     }
   };
 
-  const renderHeader = () => (
-    <View style={styles.headerRow}>
-      <View style={styles.headerTextWrap}>
-        <AppText style={styles.brandName}>Ganpati</AppText>
-        <View style={styles.locationRow}>
-          <AppText style={styles.locationText}>📍 {t('home.location')}</AppText>
-          <Ionicons name="chevron-down" size={12} color={colors.textMuted} />
-        </View>
-      </View>
-
-      <View style={styles.headerActions}>
-        <Pressable
-          style={styles.languageButton}
-          accessibilityRole="button"
-          accessibilityLabel={t(i18n.language === 'hi' ? 'language.switchToEnglish' : 'language.switchToHindi')}
-          hitSlop={4}
-          onPress={handleLanguageToggle}
-        >
-          <AppText style={styles.languageButtonText}>
-            {t(i18n.language === 'hi' ? 'language.english' : 'language.hindi')}
-          </AppText>
-        </Pressable>
-        <Pressable
-          style={styles.notificationButton}
-          accessibilityRole="button"
-          accessibilityLabel={t('home.notification')}
-          onPress={() => {}}
-        >
-          <Ionicons name="notifications-outline" size={20} color={colors.textMuted} />
-        </Pressable>
-      </View>
-    </View>
-  );
-
-  const searchResults = useMemo(() => {
+  const searchResults = useMemo<HomeSearchSuggestion[]>(() => {
   const query = searchText.trim().toLowerCase();
 
   if (!query) {
@@ -287,11 +186,21 @@ export default function HomeScreen() {
     });
   }, [searchText, services, language, t]);
 
+  const homeHeaderProps = {
+    locationLabel: t('home.location'),
+    languageToggleLabel: t(i18n.language === 'hi' ? 'language.english' : 'language.hindi'),
+    languageToggleAccessibilityLabel: t(
+      i18n.language === 'hi' ? 'language.switchToEnglish' : 'language.switchToHindi',
+    ),
+    notificationAccessibilityLabel: t('home.notification'),
+    onLanguageToggle: handleLanguageToggle,
+  };
+
   if (isLoading) {
     return (
       <View style={styles.safeArea}>
         <View style={styles.stateScreenContent}>
-          {renderHeader()}
+          <HomeHeader {...homeHeaderProps} />
           <ServiceLoadState status="loading" />
         </View>
       </View>
@@ -302,7 +211,7 @@ export default function HomeScreen() {
     return (
       <View style={styles.safeArea}>
         <View style={styles.stateScreenContent}>
-          {renderHeader()}
+          <HomeHeader {...homeHeaderProps} />
           <ServiceLoadState status="error" message={t('common.checkConnection')} onRetry={retry} />
         </View>
       </View>
@@ -313,7 +222,7 @@ export default function HomeScreen() {
     return (
       <View style={styles.safeArea}>
         <View style={styles.stateScreenContent}>
-          {renderHeader()}
+          <HomeHeader {...homeHeaderProps} />
           <ServiceLoadState
             status="empty"
             message={t('services.noneAvailable')}
@@ -331,81 +240,23 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
       >
-        {renderHeader()}
+        <HomeHeader {...homeHeaderProps} />
 
-        <View style={[styles.searchBar, isSearchFocused && styles.searchBarFocused]}>
-          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-          {/* <TextInput
-            value={searchText}
-            onChangeText={setSearchText}
-            onSubmitEditing={handleSearchSubmit}
-            returnKeyType="search"
-            placeholder={t('home.searchPlaceholder')}
-            placeholderTextColor="#8C939C"
-            style={styles.searchInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-            blurOnSubmit={false}
-            onPressIn={() => {
-              if (!searchText.trim()) {
-                setSearchText('');
-              }
-            }}
-          /> */}
-
-           <TextInput
-              value={searchText}
-              onChangeText={setSearchText}
-              placeholder={t('home.searchPlaceholder')}
-              placeholderTextColor="#8C939C"
-              style={styles.searchInput}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="search"
-              blurOnSubmit={false}
-              selectionColor={colors.primary}
-              onFocus={() => setIsSearchFocused(true)}
-              onBlur={() => setIsSearchFocused(false)}
-              onSubmitEditing={handleSearchSubmit}
-            />
-        </View>
-
-        {searchText.trim() !== '' && (
-          <View style={styles.searchResults}>
-            {searchResults.length > 0 ? (
-              searchResults.map((result) => (
-                <Pressable
-                  key={result.id}
-                  style={styles.searchResultItem}
-                  onPress={() => {
-                    setSearchText('');
-                    router.push(result.route);
-                  }}
-                >
-                  <View style={styles.searchResultIcon}>
-                    <ServiceIcon
-                      icon={result.icon}
-                      size={18}
-                      textVariant="caption"
-                      textStyle={styles.searchResultIconText}
-                    />
-                  </View>
-
-                  <View style={styles.searchResultText}>
-                    <AppText style={styles.searchResultTitle}>{result.title}</AppText>
-                    <AppText style={styles.searchResultCategory}>{result.subtitle}</AppText>
-                  </View>
-
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                </Pressable>
-              ))
-            ) : (
-              <View style={styles.noSearchResult}>
-                <AppText style={styles.noSearchResultText}>{t('home.noServicesFound')}</AppText>
-              </View>
-            )}
-          </View>
-        )}
+        <HomeSearchSection
+          searchText={searchText}
+          isSearchFocused={isSearchFocused}
+          suggestions={searchResults}
+          searchPlaceholder={t('home.searchPlaceholder')}
+          noResultsMessage={t('home.noServicesFound')}
+          onSearchTextChange={setSearchText}
+          onFocus={() => setIsSearchFocused(true)}
+          onBlur={() => setIsSearchFocused(false)}
+          onSubmit={handleSearchSubmit}
+          onSelectSuggestion={(route) => {
+            setSearchText('');
+            router.push(route);
+          }}
+        />
 
         <View style={styles.sectionHeader}>
           <AppText style={styles.sectionTitle}>{t('home.popularCategories')}</AppText>
@@ -588,97 +439,6 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 12,
     alignItems: 'stretch',
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  headerTextWrap: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 0,
-  },
-  brandName: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: colors.primary,
-    lineHeight: 32,
-  },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 3,
-  },
-  locationText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textMuted,
-    marginRight: 4,
-  },
-  notificationButton: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: cardBorder,
-    shadowColor: '#1F2937',
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
-  },
-  languageButton: {
-    minHeight: 44,
-    paddingHorizontal: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: colors.primaryLight,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  languageButtonText: {
-    color: colors.primaryDark,
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: '700',
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    height: 52,
-    paddingHorizontal: 14,
-    shadowColor: '#17212B',
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
-  },
-  searchBarFocused: {
-    borderColor: colors.primary,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.text,
-    marginLeft: 10,
-    lineHeight: 18,
-    paddingVertical: 0,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -1081,61 +841,4 @@ whatsappButtonText: {
   fontWeight: '700',
 },
 
-searchResults: {
-  backgroundColor: colors.surface,
-  borderRadius: 14,
-  marginTop: 8,
-  marginBottom: 12,
-  borderWidth: 1,
-  borderColor: cardBorder,
-  overflow: 'hidden',
-},
-
-searchResultItem: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  paddingHorizontal: 14,
-  paddingVertical: 12,
-  borderBottomWidth: 1,
-  borderBottomColor: cardBorder,
-},
-
-searchResultIcon: {
-  width: 38,
-  height: 38,
-  borderRadius: 19,
-  backgroundColor: colors.primaryLight,
-  alignItems: 'center',
-  justifyContent: 'center',
-  marginRight: 12,
-},
-searchResultIconText: {
-  fontSize: 18,
-  lineHeight: 22,
-  color: colors.primary,
-},
-
-searchResultText: {
-  flex: 1,
-},
-
-searchResultTitle: {
-  fontSize: 15,
-  fontWeight: '600',
-},
-
-searchResultCategory: {
-  fontSize: 12,
-  color: colors.textMuted,
-  marginTop: 2,
-},
-
-noSearchResult: {
-  padding: 16,
-  alignItems: 'center',
-},
-
-noSearchResultText: {
-  color: colors.textMuted,
-},
 });

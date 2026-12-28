@@ -15,15 +15,28 @@ interface WorkerRecord {
 }
 
 const workerSelection = `
-  *,
+  id,
+  name,
+  service_id,
+  phone,
+  location,
+  image,
+  description,
+  availability,
+  rating,
   services (
     id,
     name,
-    category,
-    icon,
-    image
+    category
   )
 `;
+
+export const WORKER_PAGE_SIZE = 25;
+
+export interface WorkerPage {
+  workers: Worker[];
+  hasMore: boolean;
+}
 
 interface WorkerFilters {
   id?: string;
@@ -49,11 +62,16 @@ function mapWorker(record: WorkerRecord): Worker {
   };
 }
 
-async function fetchWorkers(filters: WorkerFilters = {}): Promise<Worker[]> {
+async function fetchWorkers(
+  filters: WorkerFilters = {},
+  page?: number,
+): Promise<Worker[]> {
   let query = supabase
     .from('worker')
     .select(workerSelection)
-    .order('name');
+    .order('name', { ascending: true })
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true });
 
   if (filters.id) {
     query = query.eq('id', filters.id);
@@ -61,6 +79,11 @@ async function fetchWorkers(filters: WorkerFilters = {}): Promise<Worker[]> {
 
   if (filters.serviceId) {
     query = query.eq('service_id', filters.serviceId);
+  }
+
+  if (page !== undefined) {
+    const firstRecord = page * WORKER_PAGE_SIZE;
+    query = query.range(firstRecord, firstRecord + WORKER_PAGE_SIZE - 1);
   }
 
   const { data, error } = await query.returns<WorkerRecord[]>();
@@ -72,8 +95,19 @@ async function fetchWorkers(filters: WorkerFilters = {}): Promise<Worker[]> {
   return data.map(mapWorker);
 }
 
-export function getWorkers(): Promise<Worker[]> {
-  return fetchWorkers();
+async function fetchWorkerPage(
+  filters: WorkerFilters,
+  page: number,
+): Promise<WorkerPage> {
+  const workers = await fetchWorkers(filters, page);
+  return {
+    workers,
+    hasMore: workers.length === WORKER_PAGE_SIZE,
+  };
+}
+
+export function getWorkers(page = 0): Promise<WorkerPage> {
+  return fetchWorkerPage({}, page);
 }
 
 export async function getWorkerById(workerId: string): Promise<Worker | undefined> {
@@ -81,6 +115,9 @@ export async function getWorkerById(workerId: string): Promise<Worker | undefine
   return workers[0];
 }
 
-export function getWorkersByService(serviceId: string): Promise<Worker[]> {
-  return fetchWorkers({ serviceId });
+export function getWorkersByService(
+  serviceId: string,
+  page = 0,
+): Promise<WorkerPage> {
+  return fetchWorkerPage({ serviceId }, page);
 }
