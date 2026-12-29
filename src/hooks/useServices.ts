@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getServices, ServiceSortOrder } from '@/services/serviceService';
 import { Service } from '@/types/service';
@@ -17,6 +17,7 @@ export function useServices(
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [requestId, setRequestId] = useState(0);
+  const previousRequestId = useRef(requestId);
 
   const retry = useCallback(() => {
     setRequestId((currentRequestId) => currentRequestId + 1);
@@ -24,13 +25,17 @@ export function useServices(
 
   useEffect(() => {
     let isActive = true;
+    const forceRefresh = requestId !== previousRequestId.current;
+    previousRequestId.current = requestId;
 
     const loadServices = async () => {
       setIsLoading(true);
       setError(null);
 
       try {
-        const fetchedServices = await getServices(sortOrder);
+        const fetchedServices = forceRefresh
+          ? await getServices(sortOrder, { forceRefresh: true })
+          : await getServices(sortOrder);
         if (isActive) {
           setServices(fetchedServices);
         }

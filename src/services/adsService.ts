@@ -20,6 +20,23 @@ interface AdvertisementRecord {
   priority: number;
 }
 
+interface AdvertisementCacheEntry {
+  data: AdvertisementRecord[];
+  fetchedAt: number;
+}
+
+interface InFlightAdvertisementRequest {
+  promise: Promise<AdvertisementRecord[]>;
+  forceRefresh: boolean;
+  requestId: number;
+}
+
+const ADVERTISEMENT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+let advertisementCache: AdvertisementCacheEntry | undefined;
+let inFlightAdvertisementRequest: InFlightAdvertisementRequest | undefined;
+let latestAdvertisementRequestId = 0;
+
 function isTargetedToLocation(targetLocation: string | null, location: string): boolean {
   if (!targetLocation) {
     return false;
@@ -84,9 +101,7 @@ function getPublicImageUrl(imagePath: string | null, advertisementId: string): s
   }
 }
 
-export async function getAdvertisements(
-  location: string = DEFAULT_AD_LOCATION,
-): Promise<Advertisement[]> {
+async function fetchAdvertisementRecords(): Promise<AdvertisementRecord[]> {
   const { data, error } = await supabase
     .from('ads')
     .select(
@@ -101,6 +116,47 @@ export async function getAdvertisements(
     throw error;
   }
 
+  return data;
+}
+
+function getAdvertisementRecords(forceRefresh: boolean): Promise<AdvertisementRecord[]> {
+  if (
+    inFlightAdvertisementRequest &&
+    (!forceRefresh || inFlightAdvertisementRequest.forceRefresh)
+  ) {
+    return inFlightAdvertisementRequest.promise;
+  }
+
+  if (!forceRefresh && advertisementCache) {
+    const cacheAge = Date.now() - advertisementCache.fetchedAt;
+    if (cacheAge >= 0 && cacheAge < ADVERTISEMENT_CACHE_TTL_MS) {
+      return Promise.resolve(advertisementCache.data);
+    }
+  }
+
+  const requestId = ++latestAdvertisementRequestId;
+  const promise = fetchAdvertisementRecords()
+    .then((data) => {
+      if (latestAdvertisementRequestId === requestId) {
+        advertisementCache = { data, fetchedAt: Date.now() };
+      }
+      return data;
+    })
+    .finally(() => {
+      if (inFlightAdvertisementRequest?.requestId === requestId) {
+        inFlightAdvertisementRequest = undefined;
+      }
+    });
+
+  inFlightAdvertisementRequest = { promise, forceRefresh, requestId };
+  return promise;
+}
+
+export async function getAdvertisements(
+  location: string = DEFAULT_AD_LOCATION,
+  options: { forceRefresh?: boolean } = {},
+): Promise<Advertisement[]> {
+  const data = await getAdvertisementRecords(options.forceRefresh ?? false);
   const now = Date.now();
   return data
     .filter(

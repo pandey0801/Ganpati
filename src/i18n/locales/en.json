@@ -126,7 +126,8 @@
   },
   "contact": {
     "call": "Call",
-    "message": "Message"
+    "message": "Message",
+    "openError": "Unable to open this contact link. Please try again."
   },
   "workerLoad": {
     "loading": "Loading workers…",

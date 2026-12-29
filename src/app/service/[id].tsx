@@ -3,8 +3,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Alert,
   Image,
-  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -23,6 +23,7 @@ import { useServices } from '@/hooks/useServices';
 import { useWorkers } from '@/hooks/useWorkers';
 import { translateAvailability } from '@/i18n/serviceNames';
 import { localizeService } from '@/utils/serviceLocalization';
+import { openSafeLink } from '@/utils/safeLinking';
 
 const WORKER_LOAD_MORE_THRESHOLD = 150;
 
@@ -52,6 +53,12 @@ export default function ServiceDetailScreen() {
   const service = services.find((item) => item.id === id);
   const localizedService = service ? localizeService(service, language) : undefined;
 
+  const openContactLink = async (url: string) => {
+    if (!(await openSafeLink(url))) {
+      Alert.alert(t('contact.openError'));
+    }
+  };
+
   const handleRefreshWorkers = () => {
     lastRequestedWorkerCountRef.current = null;
     refreshServiceWorkers();
@@ -60,7 +67,13 @@ export default function ServiceDetailScreen() {
   const renderNavigationBar = () => (
     <View style={styles.navBar}>
       <Pressable
-        onPress={() => router.back()}
+        onPress={() => {
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.replace('/services');
+          }
+        }}
         accessibilityRole="button"
         style={styles.iconButton}
       >
@@ -249,7 +262,9 @@ export default function ServiceDetailScreen() {
                 <View style={styles.actionRow}>
                   <Pressable
                     style={[styles.actionButton, styles.callButton]}
-                    onPress={() => Linking.openURL(`tel:${worker.phone}`)}
+                    onPress={() => {
+                      void openContactLink(`tel:${worker.phone}`);
+                    }}
                   >
                     <Ionicons name="call-outline" size={16} color={colors.text} />
                     <AppText style={styles.callButtonText}>{t('serviceDetail.call')}</AppText>
@@ -257,9 +272,11 @@ export default function ServiceDetailScreen() {
 
                   <Pressable
                     style={[styles.actionButton, styles.whatsappButton]}
-                    onPress={() =>
-                      Linking.openURL(`https://wa.me/${worker.phone.replace(/[^\d]/g, '')}`)
-                    }
+                    onPress={() => {
+                      void openContactLink(
+                        `https://wa.me/${worker.phone.replace(/[^\d]/g, '')}`,
+                      );
+                    }}
                   >
                     <Ionicons name="logo-whatsapp" size={16} color={colors.surface} />
                     <AppText style={styles.whatsappText}>{t('serviceDetail.whatsapp')}</AppText>

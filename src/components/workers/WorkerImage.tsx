@@ -13,12 +13,15 @@ export default function WorkerImage({ uri, ...imageProps }: WorkerImageProps) {
 
 function WorkerImageForUri({ uri, ...imageProps }: WorkerImageProps) {
   const [hasLoadError, setHasLoadError] = useState(false);
-  const isValidUri = /^https?:\/\/\S+$/i.test(uri.trim());
+  const normalizedUri = uri.trim();
+  const isValidUri = /^https?:\/\/\S+$/i.test(normalizedUri);
 
   return (
     <Image
       {...imageProps}
-      source={isValidUri && !hasLoadError ? { uri } : fallbackImage}
+      source={
+        isValidUri && !hasLoadError ? { uri: normalizedUri } : fallbackImage
+      }
       onError={() => setHasLoadError(true)}
     />
   );
