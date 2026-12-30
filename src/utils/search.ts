@@ -8,6 +8,9 @@ const normalizeCategory = (value: string) =>
     .replace(/[\s_-]+/g, ' ')
     .trim();
 
+const normalizeSearchQuery = (query: string) =>
+  query.trim().toLocaleLowerCase();
+
 const categoryAliases: Record<string, string[]> = {
   'ac-repair': ['ac-repair', 'ac repair', 'air-conditioner', 'air conditioner', 'ac'],
   electrical: ['electrical', 'electrician', 'electric'],
@@ -71,9 +74,9 @@ export function filterServices(
     });
   }
 
-  if (!query.trim()) return filteredServices;
+  const normalized = normalizeSearchQuery(query);
+  if (!normalized) return filteredServices;
 
-  const normalized = query.toLocaleLowerCase();
   return filteredServices.filter((service) => {
     const localized = getLocalizedService?.(service);
     return [

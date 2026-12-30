@@ -31,6 +31,7 @@ import { useServices } from '@/hooks/useServices';
 import { setAppLanguage } from '@/i18n';
 import { categoryToServiceId, getHomeCategories, moreCategory } from '@/utils/homeCategories';
 import { localizeService } from '@/utils/serviceLocalization';
+import { filterServices } from '@/utils/search';
 
 const cardBorder = colors.border;
 
@@ -143,33 +144,16 @@ export default function HomeScreen() {
   };
 
   const searchResults = useMemo<HomeSearchSuggestion[]>(() => {
-  const query = searchText.trim().toLowerCase();
-
-  if (!query) {
+  if (!searchText.trim()) {
     return [];
   }
 
-  return services
-    .filter((service) => {
-      const name = service.name?.toLowerCase() ?? '';
-      const description = service.description?.toLowerCase() ?? '';
-      const category = service.category?.toLowerCase() ?? '';
-      const id = service.id?.toLowerCase() ?? '';
-      const localizedService = localizeService(service, language);
-      const localizedName = localizedService.name.toLowerCase();
-      const localizedDescription = localizedService.description?.toLowerCase() ?? '';
-      const localizedCategory = localizedService.category?.toLowerCase() ?? '';
-
-      return (
-        name.includes(query) ||
-        localizedName.includes(query) ||
-        description.includes(query) ||
-        localizedDescription.includes(query) ||
-        category.includes(query) ||
-        localizedCategory.includes(query) ||
-        id.includes(query)
-      );
-    })
+  return filterServices(
+    services,
+    searchText,
+    undefined,
+    (service) => localizeService(service, language),
+  )
     .slice(0, 8)
     .map((service) => {
       const localizedService = localizeService(service, language);
